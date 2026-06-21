@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Road Safety & Vehicle Motion Simulation | Prince Alinani</title>
+    <style>
+        :root {
+            --bg: #1a1a2e;
+            --panel-bg: #16213e;
+            --text: #e0e0e0;
+            --accent: #f0a500;
+            --danger: #e94560;
+            --safe: #2ecc71;
+            --road: #3a3a3a;
+            --surface: #1e2746;
+            --border: #2a3550;
+            --input-bg: #1c2541;
+            --slider-track: #2a3a5c;
+            --card: #0f1b2d;
+            --highlight: #ffb347;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #0d1117;
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+            background-image: radial-gradient(ellipse at center, #1a2332 0%, #0a0d14 100%);
+        }
+
+        .main-container {
+            display: flex;
+            flex-direction: column;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 8px;
+            gap: 8px;
+        }
+
+        header {
+            background: var(--card);
+            border-radius: 16px;
+            padding: 14px 20px;
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+        header .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        header .logo-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #e94560, #f0a500);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: bold;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        header h1 {
+            font-size: clamp(1rem, 2.5vw, 1.4rem);
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: -0.3px;
+            line-height: 1.2;
+        }
+        header .subtitle {
+            font-size: 0.78rem;
+            color: #aab;
+            font-weight: 400;
+        }
+        header .dev-credit {
+            background: #1c2541;
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: #ccc;
+            border: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        header .dev-credit strong {
+            color: var(--accent);
+        }
+
+        .sim-panel {
+            background: var(--card);
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            position: relative;
+        }
+        .canvas-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16/9;
+            min-height: 280px;
+            max-height: 65vh;
+            cursor: grab;
+            background: #1a1f2e;
+        }
+        .canvas-wrap:active {
+            cursor: grabbing;
+        }
+        .canvas-wrap canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .sim-overlay {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(0, 0, 0, 0.75);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 0.85rem;
+            color: #fff;
+            pointer-events: none;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(8px);
+            line-height: 1.5;
+        }
+        .sim-overlay span {
+            display: block;
+        }
+        .sim-overlay .val {
+            color: var(--accent);
+            font-weight: 700;
+        }
+        .sim-overlay .warn {
+            color: var(--danger);
+            font-weight: 700;
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0.5;
+            }
+        }
+        .obstacle-indicator {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(233, 68, 96, 0.9);
+            color: #fff;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            pointer-events: none;
+            display: none;
+            backdrop-filter: blur(4px);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 10px;
+        }
+        .control-card {
+            background: var(--card);
+            border-radius: 14px;
+            padding: 16px 18px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+        }
+        .control-card label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #ccd;
+            margin-bottom: 6px;
+        }
+        .control-card label .val-tag {
+            background: #1c2541;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-weight: 700;
+            color: var(--accent);
+            font-size: 0.85rem;
+            min-width: 60px;
+            text-align: center;
+        }
+        .control-card input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: var(--slider-track);
+            outline: none;
+            margin: 8px 0;
+        }
+        .control-card input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            border: 3px solid #fff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            transition: transform 0.1s;
+        }
+        .control-card input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.2);
+        }
+        .btn-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        button {
+            padding: 10px 18px;
+            border-radius: 25px;
+            border: none;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            letter-spacing: 0.2px;
+            transition: all 0.2s;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit;
+        }
+        .btn-run {
+            background: var(--safe);
+            color: #000;
+            font-size: 1rem;
+            padding: 12px 28px;
+            box-shadow: 0 4px 16px rgba(46, 204, 113, 0.35);
+        }
+        .btn-run:hover {
+            background: #27ae60;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 22px rgba(46, 204, 113, 0.45);
+        }
+        .btn-record {
+            background: #3498db;
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(52, 152, 219, 0.3);
+        }
+        .btn-record:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        .btn-download {
+            background: #9b59b6;
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(155, 89, 182, 0.3);
+        }
+        .btn-download:hover {
+            background: #8e44ad;
+            transform: translateY(-2px);
+        }
+        .btn-clear {
+            background: #555;
+            color: #ddd;
+        }
+        .btn-clear:hover {
+            background: #666;
+        }
+        .btn-reset {
+            background: #e74c3c;
+            color: #fff;
+        }
+        .btn-reset:hover {
+            background: #c0392b;
+        }
+        button:active {
+            transform: scale(0.96);
+        }
+
+        .results-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        @media (max-width: 768px) {
+            .results-area {
+                grid-template-columns: 1fr;
+            }
+        }
+        .result-card {
+            background: var(--card);
+            border-radius: 14px;
+            padding: 16px 18px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+        }
+        .result-card h3 {
+            font-size: 0.95rem;
+            color: #ccd;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 8px;
+        }
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            font-size: 0.88rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .result-row .rval {
+            font-weight: 700;
+            color: #fff;
+        }
+        .result-row .think {
+            color: #f39c12;
+        }
+        .result-row .brake {
+            color: #e74c3c;
+        }
+        .result-row .total {
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .pie-chart-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .pie-chart-wrap canvas {
+            max-width: 200px;
+            max-height: 200px;
+            width: 100%;
+            height: auto;
+        }
+        .pie-legend {
+            display: flex;
+            gap: 14px;
+            font-size: 0.8rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .pie-legend span {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .pie-legend .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+        .dot-think {
+            background: #f39c12;
+        }
+        .dot-brake {
+            background: #e74c3c;
+        }
+
+        .history-table-wrap {
+            max-height: 220px;
+            overflow-y: auto;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            scrollbar-width: thin;
+            scrollbar-color: #444 #1a1a2e;
+        }
+        .history-table-wrap::-webkit-scrollbar {
+            width: 5px;
+        }
+        .history-table-wrap::-webkit-scrollbar-track {
+            background: #1a1a2e;
+            border-radius: 8px;
+        }
+        .history-table-wrap::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 8px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+            min-width: 500px;
+        }
+        table th,
+        table td {
+            padding: 8px 10px;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        table th {
+            background: #1c2541;
+            color: #ccd;
+            position: sticky;
+            top: 0;
+            font-weight: 700;
+            font-size: 0.75rem;
+            letter-spacing: 0.3px;
+        }
+        table td {
+            color: #bbb;
+        }
+        table .status-safe {
+            color: #2ecc71;
+            font-weight: 700;
+        }
+        table .status-danger {
+            color: #e94560;
+            font-weight: 700;
+        }
+
+        footer {
+            text-align: center;
+            padding: 10px;
+            font-size: 0.75rem;
+            color: #556;
+            border-top: 1px solid var(--border);
+            margin-top: 6px;
+        }
+        footer strong {
+            color: var(--accent);
+        }
+
+        @media (max-width: 600px) {
+            .canvas-wrap {
+                aspect-ratio: 4/3;
+                min-height: 220px;
+                max-height: 45vh;
+            }
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+            button {
+                padding: 8px 14px;
+                font-size: 0.8rem;
+                border-radius: 20px;
+            }
+            .btn-run {
+                font-size: 0.9rem;
+                padding: 10px 20px;
+            }
+            header h1 {
+                font-size: 0.95rem;
+            }
+            .sim-overlay {
+                font-size: 0.7rem;
+                padding: 6px 10px;
+                top: 6px;
+                left: 6px;
+            }
+            table {
+                font-size: 0.7rem;
+                min-width: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <header>
+            <div class="logo-area">
+                <div class="logo-icon">🛞</div>
+                <div>
+                    <h1>Road Safety & Vehicle Motion</h1>
+                    <div class="subtitle">Stopping Distance · Friction · Reaction Time</div>
+                </div>
+            </div>
+            <div class="dev-credit">Developed by <strong>Prince Alinani</strong></div>
+        </header>
+
+        <div class="sim-panel" id="simPanel">
+            <div class="canvas-wrap" id="canvasWrap">
+                <div class="sim-overlay" id="simOverlay">
+                    <span>🚗 Speed: <span class="val" id="liveSpeed">0 km/h</span></span>
+                    <span>📏 Distance traveled: <span class="val" id="liveDist">0.0 m</span></span>
+                    <span id="phaseLabel">⏳ Phase: <span class="val" id="livePhase">Ready</span></span>
+                </div>
+                <div class="obstacle-indicator" id="obstacleIndicator">⚠️ OBSTACLE AHEAD</div>
+            </div>
+        </div>
+
+        <div class="controls-grid">
+            <div class="control-card">
+                <label>Initial Speed <span class="val-tag" id="speedTag">60 km/h</span></label>
+                <input type="range" id="speedSlider" min="10" max="180" value="60" step="1">
+                <small style="color:#889;">10 – 180 km/h (≈ 2.8 – 50 m/s)</small>
+            </div>
+            <div class="control-card">
+                <label>Reaction Time <span class="val-tag" id="reactionTag">1.0 s</span></label>
+                <input type="range" id="reactionSlider" min="0.2" max="3.0" value="1.0" step="0.1">
+                <small style="color:#889;">0.2 – 3.0 seconds (driver response delay)</small>
+            </div>
+            <div class="control-card">
+                <label>Friction Coefficient (μ) <span class="val-tag" id="frictionTag">0.70</span></label>
+                <input type="range" id="frictionSlider" min="0.15" max="1.0" value="0.70" step="0.01">
+                <small style="color:#889;">0.15 (icy) – 1.0 (dry asphalt)</small>
+            </div>
+            <div class="control-card">
+                <label>Obstacle Distance <span class="val-tag" id="obstacleTag">80 m</span></label>
+                <input type="range" id="obstacleSlider" min="10" max="250" value="80" step="1">
+                <small style="color:#889;">Distance to obstacle/barrier ahead</small>
+            </div>
+        </div>
+
+        <div class="btn-row" style="justify-content:center;flex-wrap:wrap;">
+            <button class="btn-run" id="btnRun">▶ Run Simulation</button>
+            <button class="btn-record" id="btnRecord">📝 Record This Result</button>
+            <button class="btn-download" id="btnDownload">📥 Download Excel (CSV)</button>
+            <button class="btn-clear" id="btnClear">🗑 Clear History</button>
+            <button class="btn-reset" id="btnReset">🔄 Reset Scene</button>
+        </div>
+
+        <div class="results-area">
+            <div class="result-card" id="calcResults">
+                <h3>📐 Calculated Stopping Distances</h3>
+                <div class="result-row"><span>🧠 Thinking Distance:</span><span class="rval think" id="resThink">--</span></div>
+                <div class="result-row"><span>🛑 Braking Distance:</span><span class="rval brake" id="resBrake">--</span></div>
+                <div class="result-row"><span>📏 Total Stopping Distance:</span><span class="rval total" id="resTotal">--</span></div>
+                <div class="result-row"><span>🎯 Obstacle at:</span><span class="rval" id="resObstacle">--</span></div>
+                <div class="result-row" id="safetyRow"><span>✅ Safety Status:</span><span class="rval" id="resSafety">--</span></div>
+            </div>
+            <div class="result-card">
+                <h3>📊 Thinking vs Braking Proportion</h3>
+                <div class="pie-chart-wrap">
+                    <canvas id="pieCanvas" width="200" height="200"></canvas>
+                    <div class="pie-legend">
+                        <span><span class="dot dot-think"></span> Thinking Distance</span>
+                        <span><span class="dot dot-brake"></span> Braking Distance</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="result-card">
+            <h3>📋 Recorded History</h3>
+            <div class="history-table-wrap">
+                <table id="historyTable">
+                    <thead>
+                        <tr>
+                            <th>#</th><th>Speed</th><th>React.Time</th><th>Friction μ</th>
+                            <th>Thinking</th><th>Braking</th><th>Total</th><th>Obstacle</th><th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody">
+                        <tr><td colspan="9" style="color:#556;">No records yet. Run a simulation and click "Record This Result".</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer>
+            Physics Simulation · Road Safety & Vehicle Motion · Developed by <strong>Prince Alinani</strong> · All calculations based on standard kinematic equations
+        </footer>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // ──────────────────────────────────────
+        // DOM REFERENCES
+        // ──────────────────────────────────────
+        const canvasWrap = document.getElementById('canvasWrap');
+        const simOverlay = document.getElementById('simOverlay');
+        const obstacleIndicator = document.getElementById('obstacleIndicator');
+        const liveSpeedEl = document.getElementById('liveSpeed');
+        const liveDistEl = document.getElementById('liveDist');
+        const livePhaseEl = document.getElementById('livePhase');
+        const speedTag = document.getElementById('speedTag');
+        const reactionTag = document.getElementById('reactionTag');
+        const frictionTag = document.getElementById('frictionTag');
+        const obstacleTag = document.getElementById('obstacleTag');
+        const speedSlider = document.getElementById('speedSlider');
+        const reactionSlider = document.getElementById('reactionSlider');
+        const frictionSlider = document.getElementById('frictionSlider');
+        const obstacleSlider = document.getElementById('obstacleSlider');
+        const btnRun = document.getElementById('btnRun');
+        const btnRecord = document.getElementById('btnRecord');
+        const btnDownload = document.getElementById('btnDownload');
+        const btnClear = document.getElementById('btnClear');
+        const btnReset = document.getElementById('btnReset');
+        const resThink = document.getElementById('resThink');
+        const resBrake = document.getElementById('resBrake');
+        const resTotal = document.getElementById('resTotal');
+        const resObstacle = document.getElementById('resObstacle');
+        const resSafety = document.getElementById('resSafety');
+        const safetyRow = document.getElementById('safetyRow');
+        const pieCanvas = document.getElementById('pieCanvas');
+        const historyBody = document.getElementById('historyBody');
+        const phaseLabelEl = document.getElementById('phaseLabel');
+
+        // ──────────────────────────────────────
+        // THREE.JS SETUP
+        // ──────────────────────────────────────
+        const wrapRect = canvasWrap.getBoundingClientRect();
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(canvasWrap.clientWidth, canvasWrap.clientHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+        canvasWrap.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color('#87CEEB');
+        scene.fog = new THREE.Fog('#b8d4e3', 80, 280);
+
+        const camera = new THREE.PerspectiveCamera(50, canvasWrap.clientWidth / Math.max(canvasWrap.clientHeight, 1),
+            1, 400);
+        camera.position.set(14, 10, -8);
+        camera.lookAt(0, 0, 40);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight('#ddeeff', 2.2);
+        scene.add(ambientLight);
+        const sunLight = new THREE.DirectionalLight('#ffffff', 6);
+        sunLight.position.set(30, 35, -10);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 300;
+        sunLight.shadow.camera.left = -50;
+        sunLight.shadow.camera.right = 50;
+        sunLight.shadow.camera.top = 50;
+        sunLight.shadow.camera.bottom = -5;
+        sunLight.shadow.bias = -0.0003;
+        scene.add(sunLight);
+        const hemiLight = new THREE.HemisphereLight('#87CEEB', '#5a7d3a', 1.8);
+        scene.add(hemiLight);
+
+        // ──────────────────────────────────────
+        // GROUND & ENVIRONMENT
+        // ──────────────────────────────────────
+        const groundGeo = new THREE.PlaneGeometry(160, 300);
+        const groundMat = new THREE.MeshStandardMaterial({ color: '#4a7c2e', roughness: 0.85, metalness: 0 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.set(0, -0.15, 80);
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Road
+        const roadGeo = new THREE.PlaneGeometry(10, 280);
+        const roadMat = new THREE.MeshStandardMaterial({ color: '#3d3d3d', roughness: 0.6, metalness: 0.05 });
+        const road = new THREE.Mesh(roadGeo, roadMat);
+        road.rotation.x = -Math.PI / 2;
+        road.position.set(0, 0.01, 70);
+        road.receiveShadow = true;
+        scene.add(road);
+
+        // Road edge lines
+        function createRoadLine(xPos, dashLength, gapLength, count, zStart, color) {
+            const group = new THREE.Group();
+            for (let i = 0; i < count; i++) {
+                const z = zStart + i * (dashLength + gapLength);
+                const geo = new THREE.PlaneGeometry(0.18, dashLength);
+                const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.3, emissive: color, emissiveIntensity: 0.4 });
+                const dash = new THREE.Mesh(geo, mat);
+                dash.rotation.x = -Math.PI / 2;
+                dash.position.set(xPos, 0.06, z);
+                dash.receiveShadow = true;
+                group.add(dash);
+            }
+            return group;
+        }
+        scene.add(createRoadLine(-3.8, 3, 3, 45, -20, '#ffffff'));
+        scene.add(createRoadLine(3.8, 3, 3, 45, -20, '#ffffff'));
+        scene.add(createRoadLine(-1.2, 2.5, 4.5, 35, -18, '#ffffcc'));
+        scene.add(createRoadLine(1.2, 2.5, 4.5, 35, -18, '#ffffcc'));
+
+        // Sidewalk curbs
+        function createCurb(xPos) {
+            const geo = new THREE.BoxGeometry(0.5, 0.2, 270);
+            const mat = new THREE.MeshStandardMaterial({ color: '#c8c8c8', roughness: 0.4 });
+            const curb = new THREE.Mesh(geo, mat);
+            curb.position.set(xPos, 0.08, 65);
+            curb.receiveShadow = true;
+            curb.castShadow = true;
+            return curb;
+        }
+        scene.add(createCurb(-5.1));
+        scene.add(createCurb(5.1));
+
+        // Trees along road
+        function createTree(x, z) {
+            const group = new THREE.Group();
+            const trunkGeo = new THREE.CylinderGeometry(0.2, 0.3, 3, 8);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: '#8B5E3C', roughness: 0.8 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.y = 1.5;
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            group.add(trunk);
+            const foliageGeo = new THREE.SphereGeometry(1.4, 8, 6);
+            const foliageMat = new THREE.MeshStandardMaterial({ color: '#3d7a28', roughness: 0.7 });
+            const foliage = new THREE.Mesh(foliageGeo, foliageMat);
+            foliage.position.y = 3.2;
+            foliage.castShadow = true;
+            foliage.receiveShadow = true;
+            group.add(foliage);
+            const foliage2 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), foliageMat);
+            foliage2.position.set(0.4, 3.8, -0.3);
+            foliage2.castShadow = true;
+            group.add(foliage2);
+            group.position.set(x, 0, z);
+            return group;
+        }
+        for (let z = -10; z < 160; z += 14) {
+            scene.add(createTree(-9 + Math.random() * 2, z + Math.random() * 5));
+            scene.add(createTree(9 - Math.random() * 2, z + Math.random() * 5));
+        }
+
+        // ──────────────────────────────────────
+        // CAR MODEL
+        // ──────────────────────────────────────
+        const carGroup = new THREE.Group();
+        const bodyGeo = new THREE.BoxGeometry(2.0, 0.7, 4.2);
+        const bodyMat = new THREE.MeshStandardMaterial({ color: '#d4453b', roughness: 0.25, metalness: 0.5 });
+        const body = new THREE.Mesh(bodyGeo, bodyMat);
+        body.position.y = 0.65;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        carGroup.add(body);
+
+        const cabinGeo = new THREE.BoxGeometry(1.7, 0.5, 2.1);
+        const cabinMat = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.2, metalness: 0.6 });
+        const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+        cabin.position.set(0, 1.15, -0.2);
+        cabin.castShadow = true;
+        carGroup.add(cabin);
+
+        const windshieldGeo = new THREE.BoxGeometry(1.55, 0.35, 0.05);
+        const windshieldMat = new THREE.MeshStandardMaterial({ color: '#88ccff', roughness: 0.1, metalness: 0.8,
+            opacity: 0.7, transparent: true });
+        const windshieldF = new THREE.Mesh(windshieldGeo, windshieldMat);
+        windshieldF.position.set(0, 1.2, 0.9);
+        windshieldF.rotation.x = -0.55;
+        carGroup.add(windshieldF);
+        const windshieldR = new THREE.Mesh(windshieldGeo.clone(), windshieldMat);
+        windshieldR.position.set(0, 1.2, -1.25);
+        windshieldR.rotation.x = 0.55;
+        carGroup.add(windshieldR);
+
+        function createWheel(x, z) {
+            const group = new THREE.Group();
+            const tireGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.35, 20);
+            const tireMat = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.7 });
+            const tire = new THREE.Mesh(tireGeo, tireMat);
+            tire.rotation.z = Math.PI / 2;
+            tire.castShadow = true;
+            group.add(tire);
+            const rimGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.36, 12);
+            const rimMat = new THREE.MeshStandardMaterial({ color: '#cccccc', roughness: 0.2, metalness: 0.9 });
+            const rim = new THREE.Mesh(rimGeo, rimMat);
+            rim.rotation.z = Math.PI / 2;
+            group.add(rim);
+            group.position.set(x, 0.35, z);
+            return group;
+        }
+        carGroup.add(createWheel(-1.05, 1.1));
+        carGroup.add(createWheel(1.05, 1.1));
+        carGroup.add(createWheel(-1.05, -1.35));
+        carGroup.add(createWheel(1.05, -1.35));
+
+        const headlightGeo = new THREE.BoxGeometry(0.3, 0.2, 0.1);
+        const headlightMat = new THREE.MeshStandardMaterial({ color: '#ffffcc', roughness: 0.1, emissive: '#ffffcc',
+            emissiveIntensity: 0.8 });
+        const headlightL = new THREE.Mesh(headlightGeo, headlightMat);
+        headlightL.position.set(-0.6, 0.6, 2.1);
+        carGroup.add(headlightL);
+        const headlightR = new THREE.Mesh(headlightGeo, headlightMat);
+        headlightR.position.set(0.6, 0.6, 2.1);
+        carGroup.add(headlightR);
+
+        const taillightGeo = new THREE.BoxGeometry(0.35, 0.2, 0.1);
+        const taillightMat = new THREE.MeshStandardMaterial({ color: '#ff2222', roughness: 0.1, emissive: '#ff0000',
+            emissiveIntensity: 0.7 });
+        const taillightL = new THREE.Mesh(taillightGeo, taillightMat);
+        taillightL.position.set(-0.6, 0.6, -2.1);
+        carGroup.add(taillightL);
+        const taillightR = new THREE.Mesh(taillightGeo, taillightMat);
+        taillightR.position.set(0.6, 0.6, -2.1);
+        carGroup.add(taillightR);
+
+        carGroup.position.set(0, 0.02, -5);
+        carGroup.castShadow = true;
+        carGroup.receiveShadow = true;
+        scene.add(carGroup);
+
+        // ──────────────────────────────────────
+        // OBSTACLE MARKER
+        // ──────────────────────────────────────
+        const obstacleGroup = new THREE.Group();
+        const barrierGeo = new THREE.BoxGeometry(5, 1.8, 0.4);
+        const barrierMat = new THREE.MeshStandardMaterial({ color: '#e94560', roughness: 0.3, emissive: '#ff0000',
+            emissiveIntensity: 0.5 });
+        const barrier = new THREE.Mesh(barrierGeo, barrierMat);
+        barrier.position.y = 0.9;
+        barrier.castShadow = true;
+        obstacleGroup.add(barrier);
+        const stripeGeo = new THREE.BoxGeometry(4.8, 0.4, 0.45);
+        const stripeMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.2, emissive: '#ffffff',
+            emissiveIntensity: 0.6 });
+        for (let sy = -0.5; sy <= 0.5; sy += 1) {
+            const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+            stripe.position.y = 0.9 + sy;
+            obstacleGroup.add(stripe);
+        }
+        const postGeo = new THREE.CylinderGeometry(0.15, 0.15, 2.5, 8);
+        const postMat = new THREE.MeshStandardMaterial({ color: '#555555', roughness: 0.5 });
+        const postL = new THREE.Mesh(postGeo, postMat);
+        postL.position.set(-2.3, 0.8, 0);
+        postL.castShadow = true;
+        obstacleGroup.add(postL);
+        const postR = new THREE.Mesh(postGeo, postMat);
+        postR.position.set(2.3, 0.8, 0);
+        postR.castShadow = true;
+        obstacleGroup.add(postR);
+        obstacleGroup.position.set(0, 0.02, 80);
+        scene.add(obstacleGroup);
+
+        // Stopping marker
+        const markerGeo = new THREE.RingGeometry(0.5, 1.2, 32);
+        const markerMat = new THREE.MeshStandardMaterial({ color: '#ff4444', roughness: 0.3, emissive: '#ff0000',
+            emissiveIntensity: 0.6, side: THREE.DoubleSide });
+        const stopMarker = new THREE.Mesh(markerGeo, markerMat);
+        stopMarker.rotation.x = -Math.PI / 2;
+        stopMarker.position.y = 0.08;
+        stopMarker.visible = false;
+        scene.add(stopMarker);
+
+        const thinkMarkerGeo = new THREE.RingGeometry(0.4, 0.9, 32);
+        const thinkMarkerMat = new THREE.MeshStandardMaterial({ color: '#f39c12', roughness: 0.3, emissive: '#ffaa00',
+            emissiveIntensity: 0.5, side: THREE.DoubleSide });
+        const thinkMarker = new THREE.Mesh(thinkMarkerGeo, thinkMarkerMat);
+        thinkMarker.rotation.x = -Math.PI / 2;
+        thinkMarker.position.y = 0.07;
+        thinkMarker.visible = false;
+        scene.add(thinkMarker);
+
+        // Skid mark group
+        const skidMarksGroup = new THREE.Group();
+        scene.add(skidMarksGroup);
+
+        // ──────────────────────────────────────
+        // CAMERA CONTROLS
+        // ──────────────────────────────────────
+        let isDragging = false;
+        let prevMouse = { x: 0, y: 0 };
+        let spherical = { theta: Math.PI / 2.2, phi: Math.PI / 3.5, radius: 22 };
+        let targetLookAt = new THREE.Vector3(0, 1, 40);
+
+        function updateCameraFromSpherical() {
+            const sp = spherical;
+            camera.position.set(
+                targetLookAt.x + sp.radius * Math.sin(sp.phi) * Math.cos(sp.theta),
+                targetLookAt.y + sp.radius * Math.cos(sp.phi),
+                targetLookAt.z + sp.radius * Math.sin(sp.phi) * Math.sin(sp.theta)
+            );
+            camera.lookAt(targetLookAt);
+        }
+        updateCameraFromSpherical();
+
+        canvasWrap.addEventListener('pointerdown', (e) => {
+            if (e.target === renderer.domElement || canvasWrap.contains(e.target)) {
+                isDragging = true;
+                prevMouse.x = e.clientX;
+                prevMouse.y = e.clientY;
+                canvasWrap.style.cursor = 'grabbing';
+            }
+        });
+        window.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - prevMouse.x;
+            const dy = e.clientY - prevMouse.y;
+            spherical.theta -= dx * 0.005;
+            spherical.phi -= dy * 0.005;
+            spherical.phi = Math.max(0.2, Math.min(Math.PI / 2.1, spherical.phi));
+            prevMouse.x = e.clientX;
+            prevMouse.y = e.clientY;
+            updateCameraFromSpherical();
+        });
+        window.addEventListener('pointerup', () => {
+            isDragging = false;
+            canvasWrap.style.cursor = 'grab';
+        });
+        canvasWrap.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            spherical.radius += e.deltaY * 0.03;
+            spherical.radius = Math.max(6, Math.min(80, spherical.radius));
+            updateCameraFromSpherical();
+        }, { passive: false });
+        canvasWrap.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 2 && isDragging) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
+        // ──────────────────────────────────────
+        // PHYSICS STATE
+        // ──────────────────────────────────────
+        const g = 9.81;
+        let simState = {
+            running: false,
+            speedKmh: 60,
+            speedMs: 60 / 3.6,
+            reactionTime: 1.0,
+            friction: 0.7,
+            obstacleDist: 80,
+            carZ: -5,
+            currentSpeedMs: 0,
+            phase: 'idle', // 'idle' | 'reacting' | 'braking' | 'stopped'
+            distanceTraveled: 0,
+            thinkingDistance: 0,
+            brakingDistance: 0,
+            totalStopDistance: 0,
+            brakeStartZ: 0,
+            stopZ: 0,
+            timeInPhase: 0,
+            crashed: false,
+            safe: true,
+        };
+
+        function calculateDistances() {
+            const v = simState.speedMs;
+            const t = simState.reactionTime;
+            const mu = simState.friction;
+            const thinkDist = v * t;
+            const brakeDist = (v * v) / (2 * mu * g);
+            const total = thinkDist + brakeDist;
+            return { thinkingDistance: thinkDist, brakingDistance: brakeDist, totalStopDistance: total };
+        }
+
+        function updateCalculatedDisplay() {
+            const d = calculateDistances();
+            simState.thinkingDistance = d.thinkingDistance;
+            simState.brakingDistance = d.brakingDistance;
+            simState.totalStopDistance = d.totalStopDistance;
+            resThink.textContent = d.thinkingDistance.toFixed(2) + ' m';
+            resBrake.textContent = d.brakingDistance.toFixed(2) + ' m';
+            resTotal.textContent = d.totalStopDistance.toFixed(2) + ' m';
+            resObstacle.textContent = simState.obstacleDist.toFixed(0) + ' m';
+            const wouldStop = d.totalStopDistance <= simState.obstacleDist;
+            resSafety.textContent = wouldStop ? '✅ SAFE - Stops before obstacle' : '⚠️ DANGER - Would hit obstacle!';
+            resSafety.style.color = wouldStop ? '#2ecc71' : '#e94560';
+            safetyRow.style.background = wouldStop ? 'rgba(46,204,113,0.08)' : 'rgba(233,68,96,0.12)';
+            updatePieChart(d.thinkingDistance, d.brakingDistance);
+        }
+
+        function updatePieChart(thinkDist, brakeDist) {
+            const canvas = pieCanvas;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+            const total = thinkDist + brakeDist;
+            if (total <= 0) {
+                ctx.fillStyle = '#555';
+                ctx.beginPath();
+                ctx.arc(w / 2, h / 2, 70, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#888';
+                ctx.font = '13px "Segoe UI", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('No data', w / 2, h / 2);
+                return;
+            }
+            const thinkAngle = (thinkDist / total) * Math.PI * 2;
+            const cx = w / 2;
+            const cy = h / 2;
+            const r = 75;
+            // Braking slice (red)
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + thinkAngle);
+            ctx.closePath();
+            ctx.fill();
+            // Thinking slice (orange)
+            ctx.fillStyle = '#f39c12';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, r, -Math.PI / 2 + thinkAngle, -Math.PI / 2 + Math.PI * 2);
+            ctx.closePath();
+            ctx.fill();
+            // Center circle
+            ctx.fillStyle = '#0f1b2d';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 13px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(total.toFixed(1) + 'm', cx, cy + 4);
+            ctx.fillStyle = '#ccc';
+            ctx.font = '10px "Segoe UI", sans-serif';
+            ctx.fillText('Total', cx, cy + 18);
+        }
+
+        // ──────────────────────────────────────
+        // SIMULATION LOGIC
+        // ──────────────────────────────────────
+        function resetSimulation() {
+            simState.running = false;
+            simState.carZ = -5;
+            simState.currentSpeedMs = 0;
+            simState.phase = 'idle';
+            simState.distanceTraveled = 0;
+            simState.timeInPhase = 0;
+            simState.crashed = false;
+            simState.safe = true;
+            carGroup.position.set(0, 0.02, -5);
+            stopMarker.visible = false;
+            thinkMarker.visible = false;
+            obstacleIndicator.style.display = 'none';
+            clearSkidMarks();
+            liveSpeedEl.textContent = '0 km/h';
+            liveDistEl.textContent = '0.0 m';
+            livePhaseEl.textContent = 'Ready';
+            livePhaseEl.style.color = '#f0a500';
+            phaseLabelEl.querySelector('.val').style.color = '#f0a500';
+            simOverlay.querySelector('.warn')?.classList.remove('warn');
+            updateCalculatedDisplay();
+            updateCameraTarget();
+        }
+
+        function updateCameraTarget() {
+            targetLookAt.set(0, 1, Math.max(simState.carZ + 15, 10));
+            updateCameraFromSpherical();
+        }
+
+        function clearSkidMarks() {
+            while (skidMarksGroup.children.length > 0) {
+                skidMarksGroup.remove(skidMarksGroup.children[0]);
+            }
+        }
+
+        function addSkidMark(zPos) {
+            const geo = new THREE.PlaneGeometry(1.6, 0.35);
+            const mat = new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.9, side: THREE.DoubleSide });
+            const mark = new THREE.Mesh(geo, mat);
+            mark.rotation.x = -Math.PI / 2;
+            mark.position.set(0, 0.055, zPos);
+            skidMarksGroup.add(mark);
+            const mark2 = new THREE.Mesh(geo.clone(), mat);
+            mark2.rotation.x = -Math.PI / 2;
+            mark2.position.set(1.8, 0.055, zPos + 0.3);
+            skidMarksGroup.add(mark2);
+            const mark3 = new THREE.Mesh(geo.clone(), mat);
+            mark3.rotation.x = -Math.PI / 2;
+            mark3.position.set(-1.8, 0.055, zPos - 0.2);
+            skidMarksGroup.add(mark3);
+        }
+
+        function startSimulation() {
+            resetSimulation();
+            simState.speedMs = simState.speedKmh / 3.6;
+            simState.currentSpeedMs = simState.speedMs;
+            simState.running = true;
+            simState.phase = 'reacting';
+            simState.timeInPhase = 0;
+            simState.brakeStartZ = simState.carZ;
+            simState.distanceTraveled = 0;
+            simState.crashed = false;
+            simState.safe = true;
+            obstacleIndicator.style.display = 'block';
+            obstacleGroup.position.set(0, 0.02, simState.obstacleDist);
+            updateCalculatedDisplay();
+            updateCameraTarget();
+        }
+
+        function updateSimulation(deltaTime) {
+            if (!simState.running) return;
+            const dt = Math.min(deltaTime, 0.05);
+            simState.timeInPhase += dt;
+
+            if (simState.phase === 'reacting') {
+                simState.currentSpeedMs = simState.speedMs;
+                simState.carZ += simState.currentSpeedMs * dt;
+                simState.distanceTraveled += simState.currentSpeedMs * dt;
+                if (simState.timeInPhase >= simState.reactionTime) {
+                    simState.phase = 'braking';
+                    simState.brakeStartZ = simState.carZ;
+                    simState.timeInPhase = 0;
+                    thinkMarker.position.set(0, 0.07, simState.carZ);
+                    thinkMarker.visible = true;
+                }
+            } else if (simState.phase === 'braking') {
+                const decel = simState.friction * g;
+                const prevSpeed = simState.currentSpeedMs;
+                simState.currentSpeedMs = Math.max(0, simState.currentSpeedMs - decel * dt);
+                const avgSpeed = (prevSpeed + simState.currentSpeedMs) / 2;
+                simState.carZ += avgSpeed * dt;
+                simState.distanceTraveled += avgSpeed * dt;
+                if (simState.currentSpeedMs > 0.1 && simState.carZ < simState.obstacleDist + 3) {
+                    if (Math.floor(simState.carZ * 4) % 3 === 0) addSkidMark(simState.carZ);
+                }
+                if (simState.currentSpeedMs <= 0.01) {
+                    simState.currentSpeedMs = 0;
+                    simState.phase = 'stopped';
+                    simState.stopZ = simState.carZ;
+                    simState.totalStopDistance = simState.distanceTraveled;
+                    simState.safe = simState.carZ <= simState.obstacleDist;
+                    simState.crashed = !simState.safe;
+                    stopMarker.position.set(0, 0.08, simState.carZ);
+                    stopMarker.visible = true;
+                    obstacleIndicator.style.display = 'none';
+                    if (simState.crashed) {
+                        createCrashEffect();
+                    }
+                    simState.running = false;
+                }
+                if (simState.carZ >= simState.obstacleDist && simState.currentSpeedMs > 0.5) {
+                    simState.crashed = true;
+                    simState.safe = false;
+                    simState.phase = 'stopped';
+                    simState.stopZ = simState.carZ;
+                    simState.totalStopDistance = simState.distanceTraveled;
+                    simState.running = false;
+                    simState.currentSpeedMs = 0;
+                    stopMarker.position.set(0, 0.08, simState.carZ);
+                    stopMarker.visible = true;
+                    obstacleIndicator.style.display = 'none';
+                    createCrashEffect();
+                }
+            }
+
+            carGroup.position.set(0, 0.02, simState.carZ);
+            updateCameraTarget();
+            liveSpeedEl.textContent = (simState.currentSpeedMs * 3.6).toFixed(1) + ' km/h';
+            liveDistEl.textContent = simState.distanceTraveled.toFixed(2) + ' m';
+            if (simState.phase === 'reacting') {
+                livePhaseEl.textContent = 'Reacting...';
+                livePhaseEl.style.color = '#f39c12';
+            } else if (simState.phase === 'braking') {
+                livePhaseEl.textContent = 'Braking!';
+                livePhaseEl.style.color = '#e94560';
+            } else if (simState.phase === 'stopped') {
+                livePhaseEl.textContent = simState.crashed ? 'CRASHED!' : 'Stopped Safely';
+                livePhaseEl.style.color = simState.crashed ? '#ff0000' : '#2ecc71';
+            }
+            if (simState.crashed && simState.phase === 'stopped') {
+                livePhaseEl.classList.add('warn');
+            }
+        }
+
+        function createCrashEffect() {
+            const particles = [];
+            for (let i = 0; i < 40; i++) {
+                const geo = new THREE.SphereGeometry(0.08 + Math.random() * 0.2, 4, 4);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color().setHSL(Math.random() * 0.15, 1, 0.5),
+                    roughness: 0.3,
+                    emissive: new THREE.Color().setHSL(Math.random() * 0.1, 1, 0.3),
+                    emissiveIntensity: 1.5
+                });
+                const particle = new THREE.Mesh(geo, mat);
+                particle.position.set((Math.random() - 0.5) * 3, 0.5 + Math.random() * 2.5, simState.carZ + (Math
+                .random() - 0.5) * 4);
+                particle.userData = {
+                    velX: (Math.random() - 0.5) * 8,
+                    velY: 3 + Math.random() * 8,
+                    velZ: (Math.random() - 0.5) * 6,
+                    life: 1.5 + Math.random() * 1.5,
+                };
+                scene.add(particle);
+                particles.push(particle);
+            }
+            const flashGeo = new THREE.SphereGeometry(2.5, 16, 16);
+            const flashMat = new THREE.MeshBasicMaterial({ color: '#ff6600', transparent: true, opacity: 0.9 });
+            const flash = new THREE.Mesh(flashGeo, flashMat);
+            flash.position.set(0, 1.5, simState.carZ);
+            flash.userData = { life: 0.4, isFlash: true };
+            scene.add(flash);
+            particles.push(flash);
+
+            function animateParticles() {
+                for (let i = particles.length - 1; i >= 0; i--) {
+                    const p = particles[i];
+                    p.userData.life -= 0.016;
+                    if (p.userData.life <= 0) {
+                        scene.remove(p);
+                        particles.splice(i, 1);
+                        continue;
+                    }
+                    if (p.userData.isFlash) {
+                        p.material.opacity = p.userData.life / 0.4;
+                        p.scale.setScalar(1 + (0.4 - p.userData.life) * 5);
+                    } else {
+                        p.position.x += p.userData.velX * 0.016;
+                        p.position.y += p.userData.velY * 0.016;
+                        p.position.z += p.userData.velZ * 0.016;
+                        p.userData.velY -= 9.81 * 0.016;
+                        p.material.opacity = Math.max(0, p.userData.life / 1.5);
+                    }
+                }
+                if (particles.length > 0) {
+                    requestAnimationFrame(animateParticles);
+                }
+            }
+            animateParticles();
+        }
+
+        // ──────────────────────────────────────
+        // HISTORY & RECORDING
+        // ──────────────────────────────────────
+        function getHistory() {
+            try {
+                return JSON.parse(localStorage.getItem('princeAlinani_roadSafety_history') || '[]');
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveHistory(entry) {
+            const history = getHistory();
+            history.push(entry);
+            if (history.length > 500) history.shift();
+            localStorage.setItem('princeAlinani_roadSafety_history', JSON.stringify(history));
+        }
+
+        function clearHistory() {
+            localStorage.removeItem('princeAlinani_roadSafety_history');
+            renderHistoryTable();
+        }
+
+        function recordResult() {
+            const d = calculateDistances();
+            const entry = {
+                id: Date.now(),
+                speedKmh: simState.speedKmh,
+                reactionTime: simState.reactionTime,
+                friction: simState.friction,
+                thinkingDistance: d.thinkingDistance,
+                brakingDistance: d.brakingDistance,
+                totalStopDistance: d.totalStopDistance,
+                obstacleDist: simState.obstacleDist,
+                safe: d.totalStopDistance <= simState.obstacleDist,
+                timestamp: new Date().toISOString(),
+            };
+            saveHistory(entry);
+            renderHistoryTable();
+        }
+
+        function renderHistoryTable() {
+            const history = getHistory();
+            if (history.length === 0) {
+                historyBody.innerHTML =
+                    '<tr><td colspan="9" style="color:#556;">No records yet. Run a simulation and click "Record This Result".</td></tr>';
+                return;
+            }
+            historyBody.innerHTML = history.slice().reverse().slice(0, 100).map((e, i) => `
+            <tr>
+              <td>${history.length - i}</td>
+              <td>${e.speedKmh} km/h</td>
+              <td>${e.reactionTime} s</td>
+              <td>${e.friction.toFixed(2)}</td>
+              <td style="color:#f39c12;">${e.thinkingDistance.toFixed(2)} m</td>
+              <td style="color:#e74c3c;">${e.brakingDistance.toFixed(2)} m</td>
+              <td><strong>${e.totalStopDistance.toFixed(2)} m</strong></td>
+              <td>${e.obstacleDist} m</td>
+              <td class="${e.safe ? 'status-safe' : 'status-danger'}">${e.safe ? '✅ Safe' : '⚠️ CRASH'}</td>
+            </tr>
+          `).join('');
+        }
+
+        function downloadCSV() {
+            const history = getHistory();
+            if (history.length === 0) {
+                alert('No recorded data to download. Please record some results first.');
+                return;
+            }
+            let csv = 'ID,Speed (km/h),Reaction Time (s),Friction (μ),Thinking Distance (m),Braking Distance (m),Total Stopping Distance (m),Obstacle Distance (m),Safe,Timestamp\n';
+            history.forEach(e => {
+                csv +=
+                    `${e.id},${e.speedKmh},${e.reactionTime},${e.friction},${e.thinkingDistance.toFixed(2)},${e.brakingDistance.toFixed(2)},${e.totalStopDistance.toFixed(2)},${e.obstacleDist},${e.safe ? 'Yes' : 'No'},${e.timestamp}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'road_safety_simulation_data_prince_alinani.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        // ──────────────────────────────────────
+        // EVENT LISTENERS
+        // ──────────────────────────────────────
+        speedSlider.addEventListener('input', () => {
+            simState.speedKmh = parseInt(speedSlider.value);
+            speedTag.textContent = simState.speedKmh + ' km/h';
+            if (!simState.running) updateCalculatedDisplay();
+        });
+        reactionSlider.addEventListener('input', () => {
+            simState.reactionTime = parseFloat(reactionSlider.value);
+            reactionTag.textContent = simState.reactionTime.toFixed(1) + ' s';
+            if (!simState.running) updateCalculatedDisplay();
+        });
+        frictionSlider.addEventListener('input', () => {
+            simState.friction = parseFloat(frictionSlider.value);
+            frictionTag.textContent = simState.friction.toFixed(2);
+            if (!simState.running) updateCalculatedDisplay();
+        });
+        obstacleSlider.addEventListener('input', () => {
+            simState.obstacleDist = parseInt(obstacleSlider.value);
+            obstacleTag.textContent = simState.obstacleDist + ' m';
+            obstacleGroup.position.set(0, 0.02, simState.obstacleDist);
+            if (!simState.running) updateCalculatedDisplay();
+        });
+        btnRun.addEventListener('click', startSimulation);
+        btnRecord.addEventListener('click', recordResult);
+        btnDownload.addEventListener('click', downloadCSV);
+        btnClear.addEventListener('click', () => {
+            if (confirm('Clear all recorded history? This cannot be undone.')) clearHistory();
+        });
+        btnReset.addEventListener('click', resetSimulation);
+        window.addEventListener('resize', () => {
+            const w = canvasWrap.clientWidth;
+            const h = canvasWrap.clientHeight;
+            renderer.setSize(w, h);
+            camera.aspect = w / Math.max(h, 1);
+            camera.updateProjectionMatrix();
+        });
+
+        // ──────────────────────────────────────
+        // KEYBOARD SHORTCUTS
+        // ──────────────────────────────────────
+        window.addEventListener('keydown', (e) => {
+            switch (e.key.toLowerCase()) {
+                case ' ':
+                    e.preventDefault();
+                    startSimulation();
+                    break;
+                case 'r':
+                    if (!e.ctrlKey && !e.metaKey) {
+                        recordResult();
+                    }
+                    break;
+                case 'd':
+                    if (e.ctrlKey || e.metaKey) {
+                        e.preventDefault();
+                        downloadCSV();
+                    }
+                    break;
+                case 'escape':
+                    resetSimulation();
+                    break;
+            }
+        });
+
+        // ──────────────────────────────────────
+        // ANIMATION LOOP
+        // ──────────────────────────────────────
+        let lastTime = performance.now();
+        const clock = new THREE.Clock();
+
+        function animate(timestamp) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1);
+            updateSimulation(dt);
+            renderer.render(scene, camera);
+            lastTime = timestamp;
+        }
+
+        // ──────────────────────────────────────
+        // INITIALIZATION
+        // ──────────────────────────────────────
+        function init() {
+            obstacleGroup.position.set(0, 0.02, simState.obstacleDist);
+            updateCalculatedDisplay();
+            renderHistoryTable();
+            updateCameraFromSpherical();
+            liveSpeedEl.textContent = '0 km/h';
+            liveDistEl.textContent = '0.0 m';
+            livePhaseEl.textContent = 'Ready';
+        }
+        init();
+        requestAnimationFrame(animate);
+
+        // ──────────────────────────────────────
+        // EXPORT FOR DEBUG
+        // ──────────────────────────────────────
+        console.log('🚗 Road Safety & Vehicle Motion Simulation');
+        console.log('👨‍💻 Developed by Prince Alinani');
+        console.log('📐 Physics: Stopping Distance = v·t_reaction + v²/(2μg)');
+        console.log('🖱️ Drag to rotate view | Scroll to zoom | Space to run | R to record | Esc to reset');
+        console.log('✅ Ready for use on PC, iPhone, Android, and all modern browsers.');
+    </script>
+</body>
+</html>
